@@ -4,6 +4,22 @@ MLA can use cryptography for signature and/or encryption. Thus it needs to opera
 
 The string `||` denotes concatenation.
 
+## Design rationale
+
+The MLA key file format is a custom ASCII envelope rather than a PEM or ASN.1 (DER) representation.
+
+### No key-encoding dependency
+
+Key files contain only fixed ASCII strings and base64 payloads, so serializing or parsing a key requires no external encoding crate: the base64 codec is implemented in-tree (`mla/src/base64.rs`). MLA 1.x keys were PEM/DER, handled through the external `curve25519-parser` crate, which itself relied on the `pem` and `der-parser` crates; MLA 2.0 replaced that implementation with the format described here.
+
+### Strictness
+
+Any input that does not match the specification exactly is rejected as a deserialization error: base64 payloads follow RFC 4648 strictly (standard alphabet, `=` padding, length multiple of 4, no whitespace or line wrapping), every field has an explicit role (versioned header, typed headers, base64 payload fields, footer), and fields are separated by the `Sep` values defined below.
+
+An implementation with particular needs may always re-encode this format into another representation that suits it (for example base64-encoding the whole envelope), while the byte-level specification below remains the canonical reference.
+
+The remainder of this document is the authoritative, byte-level specification.
+
 ## Relation to MLA archive format
 
 | MLA Version | Key file format |
