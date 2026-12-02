@@ -83,7 +83,7 @@ fn app() -> Command {
         )
         .arg(
             Arg::new("output")
-                .help("Output file path. Use - for stdout")
+                .help("Output file path")
                 .long("output")
                 .short('o')
                 .value_parser(value_parser!(PathBuf))
