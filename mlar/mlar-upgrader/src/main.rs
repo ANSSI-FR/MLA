@@ -83,7 +83,7 @@ fn app() -> Command {
         )
         .arg(
             Arg::new("output")
-                .help("Output file path. Use - for stdout")
+                .help("Output file path")
                 .long("output")
                 .short('o')
                 .value_parser(value_parser!(PathBuf))
@@ -149,11 +149,18 @@ fn writer_from_matches(
         MlarError::IO(io::Error::other(format!("[ERROR] {msg}")))
     })?;
 
-    let out_file = File::create(out_file_path).map_err(|e| {
-        eprintln!(
-            "[ERROR] Failed to create output file \"{}\": {e}",
-            out_file_path.display()
-        );
+    let out_file = File::create_new(out_file_path).map_err(|e| {
+        if e.kind() == io::ErrorKind::AlreadyExists {
+            eprintln!(
+                "[ERROR] Output file \"{}\" already exists; refusing to overwrite it (it may be your input archive). Remove the file or choose a different --output path.",
+                out_file_path.display()
+            );
+        } else {
+            eprintln!(
+                "[ERROR] Failed to create output file \"{}\": {e}",
+                out_file_path.display()
+            );
+        }
         MlarError::IO(e)
     })?;
     let buf_writer = BufWriter::with_capacity(DEFAULT_BUFFER_SIZE, out_file);
@@ -325,24 +332,26 @@ pub(crate) mod tests {
                 .expect("[ERROR] Failed to copy test file");
         }
 
-        // Change current dir to the temp test directory
-        env::set_current_dir(&base_temp).expect("[ERROR] Failed to set current directory");
-
-        // Helper function for running upgrade with arguments
+        // Absolute paths: never mutate or depend on the process cwd
         let run_upgrade = |input: &str, output: &str, private_key: &str, public_key: &str| {
             let matches = app().get_matches_from([
                 "mlar-upgrader",
                 "-k",
-                private_key,
+                base_temp.join(private_key).to_str().unwrap(),
                 "-i",
-                input,
+                base_temp.join(input).to_str().unwrap(),
                 "-o",
-                output,
+                base_temp.join(output).to_str().unwrap(),
                 "-p",
-                public_key,
+                base_temp.join(public_key).to_str().unwrap(),
             ]);
-            let _ = upgrade(&matches);
+            upgrade(&matches).expect("[ERROR] upgrade should succeed");
         };
+
+        // A stale output from an aborted previous run would trip the no-clobber
+        // refusal; clear it so the happy path starts from a clean state
+        let _ = fs::remove_file(base_temp.join("archive_v2_v1.mla"));
+        let _ = fs::remove_file(base_temp.join("archive_v2_windows.mla"));
 
         // 1. Run upgrade on archive_v1.mla (basic test)
         run_upgrade(
@@ -367,9 +376,9 @@ pub(crate) mod tests {
         let mut cmd = Command::cargo_bin("mlar").expect("[ERROR] Failed to find mlar binary");
         cmd.arg("list")
             .arg("-k")
-            .arg("test_mlakey_archive_v2_receiver.mlapriv")
+            .arg(base_temp.join("test_mlakey_archive_v2_receiver.mlapriv"))
             .arg("-i")
-            .arg("archive_v2_windows.mla")
+            .arg(base_temp.join("archive_v2_windows.mla"))
             .arg("--skip-signature-verification");
 
         let output = cmd.assert().success().get_output().stdout.clone();
