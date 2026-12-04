@@ -196,6 +196,13 @@ jobs:
         uses: rustsec/audit-check@69366f33c96575abad1ee0dba8212993eecbe998 # v2.0.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          # RUSTSEC-2026-0620 (curve25519-dalek 4.1.3 AVX-512 IFMA backend): the residual 4.1.3
+          # comes from the frozen v1 read path (mlar-upgrader). The vulnerable code is only
+          # compiled when the `nightly` cfg is set, i.e. on nightly toolchains; every CI build of
+          # this lock runs stable, so it is not compiled into the binaries. The only scalar
+          # multiplication it pulls is x25519, which the advisory marks unaffected. Re-check if
+          # a build moves to nightly. cf. dalek#934
+          ignore: RUSTSEC-2026-0620
 
   clippy:
     runs-on: ubuntu-26.04
