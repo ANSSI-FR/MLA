@@ -19,6 +19,7 @@ updates:
       prod-deps:
         dependency-type: "production"
 
+  # Never fires (dependabot-core #11861/#14945: multi-workspace + path deps); lock synced manually.
   - package-ecosystem: "cargo"
     directory: "/bindings/python"
     schedule:
