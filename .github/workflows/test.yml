@@ -139,6 +139,12 @@ jobs:
         uses: rustsec/audit-check@69366f33c96575abad1ee0dba8212993eecbe998 # v2.0.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          # RUSTSEC-2026-0620 (vendored curve25519-dalek 4.1.3, AVX-512 IFMA backend): the
+          # vulnerable code is only compiled when the `nightly` cfg is set, i.e. on nightly
+          # toolchains; builds on this branch are stable, so it never compiles into our binaries,
+          # and the only scalar multiplication is x25519, which the advisory marks unaffected.
+          # Re-check if a build ever moves to nightly. cf. dalek#934
+          ignore: RUSTSEC-2026-0620
 
   clippy:
     runs-on: ubuntu-latest

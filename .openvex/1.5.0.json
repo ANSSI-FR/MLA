@@ -100,6 +100,21 @@
       ],
       "status": "fixed",
       "timestamp": "2026-11-09T00:00:00Z"
+    },
+    {
+      "vulnerability": {
+        "@id": "https://rustsec.org/advisories/RUSTSEC-2026-0620.html",
+        "name": "RUSTSEC-2026-0620"
+      },
+      "products": [
+        {
+          "@id": "pkg:cargo/mlar"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The vulnerable code is the AVX-512 IFMA backend of the vendored curve25519-dalek 4.1.3, compiled only when the `nightly` cfg is set, which dalek's build.rs emits only on a nightly toolchain. The mlar 1.5.0 binaries are built with a stable toolchain, so this code is not compiled into them. The only scalar multiplication mlar performs with dalek is x25519, which the advisory marks unaffected. The CI audit job on this branch ignores RUSTSEC-2026-0620 on the same grounds.",
+      "timestamp": "2026-12-04T00:00:00Z"
     }
   ],
   "timestamp": "2026-11-09T00:00:00Z",
