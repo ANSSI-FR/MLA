@@ -724,6 +724,13 @@ impl<T: Read + Seek> Seek for ArchiveEntryDataReader<'_, T> {
                 }
 
                 if let Some((offset, _size, index)) = found {
+                    let absolute_position = self
+                        .offsets_and_sizes
+                        .iter()
+                        .try_fold(0u64, |total, &(_, size)| total.checked_add(size))
+                        .and_then(|total| total.checked_sub(offset_from_end))
+                        .ok_or(io::Error::from(ErrorKind::InvalidInput))?;
+
                     self.src.seek(SeekFrom::Start(offset))?;
                     self.state = ArchiveEntryDataReaderState::Ready;
                     self.current_offsets_and_sizes_index = index;
@@ -736,7 +743,7 @@ impl<T: Read + Seek> Seek for ArchiveEntryDataReader<'_, T> {
                     v.resize(offset_from_block_start, 0);
                     self.read_exact(&mut v)?;
 
-                    Ok(self.offsets_and_sizes.iter().map(|p| p.1).sum())
+                    Ok(absolute_position)
                 } else {
                     Err(ErrorKind::InvalidInput.into())
                 }
@@ -915,20 +922,24 @@ mod tests {
         reader.read_to_end(&mut output).unwrap();
         assert_eq!(output, &[3, 4, 5, 6, 7, 8]);
         output.clear();
-        reader.seek(SeekFrom::End(0)).unwrap();
+        assert_eq!(reader.seek(SeekFrom::End(0)).unwrap(), 8);
         reader.read_to_end(&mut output).unwrap();
         assert_eq!(output, &[]);
         output.clear();
         assert!(reader.seek(SeekFrom::End(1)).is_err());
-        reader.seek(SeekFrom::End(-1)).unwrap();
+        assert_eq!(reader.seek(SeekFrom::End(-1)).unwrap(), 7);
         reader.read_to_end(&mut output).unwrap();
         assert_eq!(output, &[8]);
         output.clear();
-        reader.seek(SeekFrom::End(-2)).unwrap();
+        assert_eq!(reader.seek(SeekFrom::Current(-1)).unwrap(), 7);
+        reader.read_to_end(&mut output).unwrap();
+        assert_eq!(output, &[8]);
+        output.clear();
+        assert_eq!(reader.seek(SeekFrom::End(-2)).unwrap(), 6);
         reader.read_to_end(&mut output).unwrap();
         assert_eq!(output, &[7, 8]);
         output.clear();
-        reader.seek(SeekFrom::End(-5)).unwrap();
+        assert_eq!(reader.seek(SeekFrom::End(-5)).unwrap(), 3);
         reader.read_to_end(&mut output).unwrap();
         assert_eq!(output, &[4, 5, 6, 7, 8]);
         output.clear();
