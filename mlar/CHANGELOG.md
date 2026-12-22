@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `mlar create --stdin-data --stdin-data-separator`: keep trailing bytes of the last entry that look like the beginning of the separator; they were previously dropped
 - `mlar-upgrader upgrade`: refuse to overwrite an existing output file, which previously could truncate and destroy the input archive when both paths referred to the same file (reported by @Darshan060224)
 
 ## [2.1.0] - 2026-06-23

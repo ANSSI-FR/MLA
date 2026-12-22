@@ -862,6 +862,18 @@ fn add_from_stdin_separated(
         }
     }
 
+    // On EOF, bytes kept back because they could have been the start of a
+    // separator were not one: they belong to the last entry
+    if in_buffer_next_read_offset > 0 {
+        let content_size = u64::try_from(in_buffer_next_read_offset)
+            .map_err(|_| MlarError::Other("Arithmetic overflow".into()))?;
+        mla.append_entry_content(
+            entry_id,
+            content_size,
+            &in_buffer[..in_buffer_next_read_offset],
+        )?;
+    }
+
     mla.end_entry(entry_id)?;
     Ok(())
 }
