@@ -142,8 +142,18 @@ where
                         )));
                     }
                     Some(content) => {
-                        // TODO check length
-                        std::io::copy(&mut content.take(*length), dest)?;
+                        let copied = std::io::copy(&mut content.take(*length), dest)?;
+                        if copied != *length {
+                            // The block header already announced `length`
+                            // bytes: a shorter content would desynchronize
+                            // every following block
+                            return Err(Error::IOError(std::io::Error::new(
+                                std::io::ErrorKind::UnexpectedEof,
+                                format!(
+                                    "Entry content source provided {copied} bytes instead of the declared {length}"
+                                ),
+                            )));
+                        }
                     }
                 }
                 Ok(())

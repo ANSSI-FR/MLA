@@ -2292,6 +2292,35 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn entry_content_shorter_than_declared_size_is_an_error() {
+        // A source providing fewer bytes than the declared size must not
+        // silently produce an archive whose block length does not match its
+        // actual content
+        let config = ArchiveWriterConfig::without_encryption_without_signature().unwrap();
+        let mut mla = ArchiveWriter::from_config(Vec::new(), config).unwrap();
+        assert!(
+            mla.add_entry(
+                EntryName::from_path("short").unwrap(),
+                10,
+                vec![1, 2, 3].as_slice()
+            )
+            .is_err()
+        );
+
+        let config = ArchiveWriterConfig::without_encryption_without_signature().unwrap();
+        let mut mla = ArchiveWriter::from_config(Vec::new(), config).unwrap();
+        let id = mla
+            .start_entry(EntryName::from_path("short").unwrap())
+            .unwrap();
+        mla.append_entry_content(id, 2, vec![1, 2].as_slice())
+            .unwrap();
+        assert!(
+            mla.append_entry_content(id, 4, vec![3, 4, 5].as_slice())
+                .is_err()
+        );
+    }
+
+    #[test]
     fn check_file_size() {
         // Build an archive with 3 non-interleaved files and another with
         // interleaved files
