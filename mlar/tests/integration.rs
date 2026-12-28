@@ -2239,6 +2239,60 @@ fn test_stdin_separator_across_chunks() {
 }
 
 #[test]
+fn test_stdin_separator_partial_prefix_at_end_of_input() {
+    // The input ends with bytes that are a prefix of the separator but not a
+    // full separator: they belong to the last entry and must not be dropped
+    const SEPARATOR: &str = "XYZ";
+    let cases: [(&[u8], &[u8], &[u8]); 3] = [
+        (b"helloXYZworldX", b"hello", b"worldX"),
+        (b"helloXYZworldXY", b"hello", b"worldXY"),
+        (b"helloXYZX", b"hello", b"X"),
+    ];
+
+    for (input, expected_e1, expected_e2) in cases {
+        let mlar_file = NamedTempFile::new("output.mla").unwrap();
+
+        // cf. https://github.com/rust-lang/rust/issues/148426
+        // TODO: check that warning disappears when issue is fixed
+        #[allow(deprecated)]
+        let mut cmd = Command::cargo_bin(UTIL).unwrap();
+        cmd.arg("create")
+            .arg("--unencrypted")
+            .arg("--unsigned")
+            .arg("-o")
+            .arg(mlar_file.path())
+            .arg("--stdin-data")
+            .arg("--stdin-data-separator")
+            .arg(SEPARATOR)
+            .arg("--stdin-data-entry-names")
+            .arg("e1,e2")
+            .write_stdin(input);
+
+        println!("{cmd:?}");
+        cmd.assert().success();
+
+        let output_dir = TempDir::new().unwrap();
+        // cf. https://github.com/rust-lang/rust/issues/148426
+        // TODO: check that warning disappears when issue is fixed
+        #[allow(deprecated)]
+        let mut cmd = Command::cargo_bin(UTIL).unwrap();
+        cmd.arg("extract")
+            .arg("--skip-signature-verification")
+            .arg("--accept-unencrypted")
+            .arg("-i")
+            .arg(mlar_file.path())
+            .arg("-o")
+            .arg(output_dir.path());
+
+        println!("{cmd:?}");
+        cmd.assert().success();
+
+        assert_eq!(fs::read(output_dir.path().join("e1")).unwrap(), expected_e1);
+        assert_eq!(fs::read(output_dir.path().join("e2")).unwrap(), expected_e2);
+    }
+}
+
+#[test]
 fn test_stdin_separator_not_in_input_should_fallback_to_single_entry() {
     const SEPARATOR: &str = "SEP";
     let input = b"This is some data that does not contain the separator.";
