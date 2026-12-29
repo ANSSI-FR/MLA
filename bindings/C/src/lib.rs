@@ -334,6 +334,23 @@ where
     Ok(keys.into_iter().map(Key::get_keys).unzip())
 }
 
+/// Store `config` in a new handle, or return the matching error and leave `handle_out` untouched
+fn write_writer_config_handle(
+    config: Result<ArchiveWriterConfig, ConfigError>,
+    handle_out: *mut MLAWriterConfigHandle,
+) -> MLAStatus {
+    match config {
+        Ok(config) => {
+            let ptr = Box::into_raw(Box::new(config));
+            unsafe {
+                *handle_out = ptr as MLAWriterConfigHandle;
+            }
+            MLAStatus::Success
+        }
+        Err(e) => MLAStatus::from(MLAError::ConfigError(e)),
+    }
+}
+
 // The actual C API exposed to external callers
 
 /// Create a new configuration with encryption and signature and
@@ -375,11 +392,7 @@ pub extern "C" fn create_mla_writer_config_with_encryption_with_signature(
         &private_signing_keys,
     );
 
-    let ptr = Box::into_raw(Box::new(config));
-    unsafe {
-        *handle_out = ptr as MLAWriterConfigHandle;
-    }
-    MLAStatus::Success
+    write_writer_config_handle(config, handle_out)
 }
 
 /// WARNING: Will NOT sign content !
@@ -409,11 +422,7 @@ pub extern "C" fn create_mla_writer_config_with_encryption_without_signature(
 
     let config = ArchiveWriterConfig::with_encryption_without_signature(&public_encryption_keys);
 
-    let ptr = Box::into_raw(Box::new(config));
-    unsafe {
-        *handle_out = ptr as MLAWriterConfigHandle;
-    }
-    MLAStatus::Success
+    write_writer_config_handle(config, handle_out)
 }
 
 /// WARNING: Will NOT encrypt content !
@@ -443,11 +452,7 @@ pub extern "C" fn create_mla_writer_config_without_encryption_with_signature(
 
     let config = ArchiveWriterConfig::without_encryption_with_signature(&private_signing_keys);
 
-    let ptr = Box::into_raw(Box::new(config));
-    unsafe {
-        *handle_out = ptr as MLAWriterConfigHandle;
-    }
-    MLAStatus::Success
+    write_writer_config_handle(config, handle_out)
 }
 
 /// WARNING: Will NOT encrypt content and will NOT sign content !
@@ -466,11 +471,7 @@ pub extern "C" fn create_mla_writer_config_without_encryption_without_signature(
 
     let config = ArchiveWriterConfig::without_encryption_without_signature();
 
-    let ptr = Box::into_raw(Box::new(config));
-    unsafe {
-        *handle_out = ptr as MLAWriterConfigHandle;
-    }
-    MLAStatus::Success
+    write_writer_config_handle(config, handle_out)
 }
 
 /// Change handle to same config with given compression level
@@ -1358,6 +1359,20 @@ pub extern "C" fn mla_status_to_string(status: u64) -> *const c_char {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn writer_config_error_is_returned() {
+        let mut handle: MLAWriterConfigHandle = null_mut();
+        let status = write_writer_config_handle(
+            ArchiveWriterConfig::with_encryption_without_signature(&[]),
+            &raw mut handle,
+        );
+        assert!(matches!(
+            status,
+            MLAStatus::ConfigErrorEncryptionKeyIsMissing
+        ));
+        assert!(handle.is_null());
+    }
 
     /// Callback for `for_each_status!`: expands the list into the test
     /// table of (code, identifier, name) tuples iterated by
