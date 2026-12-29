@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `mla_roarchive_extract` now rejects a NULL `number_of_keys_with_valid_signature` output parameter with `MLA_STATUS_BAD_API_ARGUMENT` instead of dereferencing it (reported by @Darshan060224)
+- `create_mla_writer_config_*` functions now store the configuration itself in the handle instead of a `Result`, and return its error if any
 
 ## [2.1.0] - 2026-06-23
 
